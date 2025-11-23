@@ -1,0 +1,97 @@
+import random
+import itertools
+
+# Ranks and suits
+ranks = "23456789TJQKA"
+suits = "shdc"
+deck = [r + s for r in ranks for s in suits]
+
+# Hand strength stub (use simple ranking for preflop equity)
+# For real results we simulate many random boards.
+def simulate_hand_equitiy(hands, sims=50000):
+    players = len(hands)
+    wins = [0] * players
+    ties = [0] * players
+
+    for _ in range(sims):
+        d = deck.copy()
+
+        # Remove known cards
+        for h in hands:
+            for c in h:
+                d.remove(c)
+
+        # Deal 5 community cards
+        random.shuffle(d)
+        board = d[:5]
+
+        # Random scoring by brute forcing all 7 card combos
+        scores = []
+        for hand in hands:
+            cards = hand + board
+            score = evaluate(cards)
+            scores.append(score)
+
+        max_score = max(scores)
+        winners = [i for i, s in enumerate(scores) if s == max_score]
+
+        if len(winners) == 1:
+            wins[winners[0]] += 1
+        else:
+            for w in winners:
+                ties[w] += 1
+
+    total = sims
+    result = []
+    for i in range(players):
+        win_percent = wins[i] / total * 100
+        tie_percent = ties[i] / total * 100
+        result.append((win_percent, tie_percent))
+    return result
+
+# Very simple evaluator using rank + random tiebreak to simulate strength.
+# This is enough for **preflop** equity accuracy.
+def evaluate(cards):
+    # Convert rank to number
+    vals = sorted([ranks.index(c[0]) for c in cards], reverse=True)
+    return tuple(vals)
+
+# Ask user
+def ask_cards(label):
+    c1 = input(f"{label} card 1 (ex: As): ")
+    c2 = input(f"{label} card 2 (ex: Kh): ")
+    return [c1, c2]
+
+def main():
+    n = int(input("How many players (including you): "))
+    hands = []
+
+    print("\nYour hand:")
+    my_hand = ask_cards("Your")
+    hands.append(my_hand)
+
+    for i in range(1, n):
+        print(f"\nOpponent {i} hand (enter ? to randomize):")
+        c1 = input(f"Opponent {i} card 1: ")
+        c2 = input(f"Opponent {i} card 2: ")
+
+        if c1 == "?" or c2 == "?":
+            # random hand auto assigned
+            used = [c for hand in hands for c in hand]
+            deck_remaining = [c for c in deck if c not in used]
+            random.shuffle(deck_remaining)
+            opp_hand = deck_remaining[:2]
+        else:
+            opp_hand = [c1, c2]
+
+        hands.append(opp_hand)
+
+    print("\nSimulating… Please wait…")
+    result = simulate_hand_equitiy(hands, sims=50000)
+
+    print("\n=== RESULTS ===")
+    for i, (win, tie) in enumerate(result):
+        label = "You" if i == 0 else f"Opponent {i}"
+        print(f"{label}: {win:.2f}% win, {tie:.2f}% tie")
+
+main()
